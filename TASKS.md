@@ -61,10 +61,10 @@
 
 ## Milestone 2: ABI 3 Custom Programs & Static Analyzer *(Jan 4–5)*
 
-- [ ] **T2.1 — Implement ABI 3 instruction model & static analyzer (`abi3/`)**
+- [x] **T2.1 — Implement ABI 3 instruction model & static analyzer (`abi3/`)**
   - What: Typed representation of the 16-instruction bounded integer core, 2 persistent `u64` counters (`state0`/`state1`), 2 scratch registers, checked arithmetic, height gates, and Claim vs Recovery branches (`h < deadline` vs `h >= deadline`). Static analyzer checks instruction cap (`<= 16`), counter monotonicity, intermediate `u64` multiplication overflow (`max_steps * step_amount <= u64::MAX`), `deadline >= final_unlock_height + MIN_CLAIM_WINDOW_BLOCKS` (emitting `EARLY_RECOVERY_OVERRIDE` warning/rejection when recovery can sweep before schedule finishes), zero-value churn rejection, and terminal closing-call dust/fee conservation.
   - Done when: Valid programs pass with a structured safety report; invalid or unsafe programs (>16 ops, intermediate `u64` overflow, `deadline <= final_unlock`, sub-dust terminal trap, unreachable branch) are flagged/rejected with clear error codes.
-  - Verify: `pnpm --filter @cadence/core test analyzer.test.ts`.
+  - Verify: `pnpm --filter @cadence/core test analyzer.test.ts`. *(Verified 2027-01-01: 26/26 analyzer tests pass — valid program clean; every rejection/warning code covered incl. EARLY_RECOVERY_OVERRIDE boundary at exactly +100 blocks. Full core suite 70/70, typecheck exit 0.)*
 
 - [ ] **T2.2 — Author custom ABI 3 release program + template compatibility adapter**
   - What: Implement at least **one genuinely custom non-template 16-instruction consensus-native program** (e.g., *Cliff + Stepped Tranche Release with Per-Call Cap & Post-Schedule Recovery Window* — zero off-chain oracle claims) alongside exact descriptor mapping for Parano1d's native `tranche_vesting` (*Gradual Unlock*).
