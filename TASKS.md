@@ -47,10 +47,10 @@
   - Done when: Overflow, underflow, negative, fractional microNOID, and max-`u64` edge cases all throw typed errors cleanly.
   - Verify: `pnpm --filter @cadence/core test units.test.ts`. *(Verified 2027-01-01: 24/24 boundary tests pass, exit 0 — overflow/underflow/negative/>6dp/max-u64 all throw typed `UnitsError` codes; fee estimator matches live node value 9000 μNOID for 1-in/2-out/1-net-new.)*
 
-- [ ] **T1.3 — Implement Parano1d JSON-RPC client (`rpc/client.ts`)**
+- [x] **T1.3 — Implement Parano1d JSON-RPC client (`rpc/client.ts`)**
   - What: Typed `paranoid` namespace client with positional parameter arrays, configurable RPC URL, timeouts, structured errors, and tip-height/reorg detection helper.
   - Done when: Connects to target node/testbed, fetches tip height, handles RPC errors and malformed responses cleanly.
-  - Verify: Unit tests with recorded fixtures + live smoke test via `cadence inspect-node`.
+  - Verify: Unit tests with recorded fixtures + live smoke test via `cadence inspect-node`. *(Verified 2027-01-01: core rpc-client tests 8/8 + cli tests 5/5 pass; built `cadence inspect-node` against live WSL2 node → `synced=true`, height 447444, exit 0. Browser-origin probe: `Origin` POST + OPTIONS preflight → 403 empty (see `DECISIONS.md`) — client is server/CLI-side only.)*
 
 - [ ] **T1.4 — Implement Native Finance reader (`rpc/finance.ts`)**
   - What: Read-only module fetching token metadata, fixed supply, mandatory backing floor (`>= 0.001 NOID`/whole token), bonding-curve `C(q)` reserve backing in `microNOID`, graduation progress, and DEX pool state — explicitly handling `q = 0`, mid-curve, exact graduation threshold, post-graduation DEX, and missing/invalid `token_id` states without division-by-zero or float math.
