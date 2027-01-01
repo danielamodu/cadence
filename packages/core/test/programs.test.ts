@@ -193,6 +193,20 @@ describe('CUSTOM_ABI3 cliff+stepped+capped+recovery-window program', () => {
     );
   });
 
+  it('final unlock + claimWindowBlocks overflow is rejected (hardening)', () => {
+    throwsBuildCode(
+      () =>
+        buildCliffStepped({
+          ...cliffParams,
+          cliffHeight: 2n ** 64n - 1_000n,
+          totalVestingMicronoid: 1_000_000n,
+          claimWindowBlocks: 2_000n,
+          recoveryStartHeight: 2n ** 64n - 500n,
+        }),
+      'HEIGHT_OVERFLOW',
+    );
+  });
+
   it('recovery exactly at final unlock + MIN_CLAIM_WINDOW is accepted', () => {
     const built = buildCliffStepped({ ...cliffParams, recoveryStartHeight: 525_920n + 100n });
     expect(built.definition.deadlineHeight).toBe(526_020n);

@@ -9,8 +9,10 @@
  *    **Cliff + Stepped Tranche Release with Per-Call Cap & Post-Schedule
  *    Recovery Window** (9 instructions). It expresses what the template
  *    cannot: an explicit cliff, a per-call cap asserted separately from the
- *    step amount, a total-vesting ceiling, a claim-window expiry (stale
- *    tranches cannot be caught up late), a beneficiary who can never close,
+ *    step amount, a total-vesting ceiling, a claim-window expiry (missing a
+ *    tranche's window freezes all subsequent beneficiary claims — the due
+ *    height only advances on a successful claim — until the recovery
+ *    authority closes at `recoveryStartHeight`), a beneficiary who can never close,
  *    and a *separate* recovery authority that may close only after a
  *    post-schedule recovery window. All instructions are predicated
  *    `before_deadline`, so the recovery close (at/after deadline) executes
@@ -169,7 +171,13 @@ export interface CliffSteppedParams {
   totalVestingMicronoid: bigint;
   /** Per-call payout ceiling (asserted in-program and mirrored in policy max_payout). */
   perCallCapMicronoid: bigint;
-  /** A tranche is claimable only while `height <= due + claimWindowBlocks`. */
+  /**
+   * A tranche is claimable only while `height <= due + claimWindowBlocks`.
+   * Missing the window is final for the beneficiary: the due height never
+   * advances again, so every later claim also fails the window assert and
+   * beneficiary claims stay frozen until the recovery authority closes
+   * at `recoveryStartHeight` (forfeit-on-miss discipline).
+   */
   claimWindowBlocks: bigint;
   /** Recovery deadline: must be >= final unlock + MIN_CLAIM_WINDOW_BLOCKS. */
   recoveryStartHeight: bigint;
@@ -208,6 +216,12 @@ export function deriveCliffStepped(params: CliffSteppedParams): CliffSteppedDeri
   } catch {
     fail('HEIGHT_OVERFLOW', 'final unlock height overflows u64');
   }
+  try {
+    // The final tranche's claim window must itself fit in u64.
+    checkedAdd(finalUnlockHeight, params.claimWindowBlocks, 'final unlock + claim window');
+  } catch {
+    fail('HEIGHT_OVERFLOW', 'final unlock height + claimWindowBlocks overflows u64');
+  }
   let requiredRecovery: bigint;
   try {
     requiredRecovery = checkedAdd(finalUnlockHeight, MIN_CLAIM_WINDOW_BLOCKS, 'final unlock + claim window');
@@ -240,7 +254,9 @@ export function cliffSteppedProgram(params: CliffSteppedParams): Instruction[] {
     { opcode: 'assert_less_or_equal', destination: 'state0', left: 'state1', right: 'height', predicate: bd, immediate: 0n },
     // 2: scratch0 := state1 + claimWindow (latest claimable height for this tranche)
     { opcode: 'add', destination: 'scratch0', left: 'state1', right: 'immediate', predicate: bd, immediate: params.claimWindowBlocks },
-    // 3: claim-window expiry — height <= scratch0 (stale tranches are forfeit, not catch-up-able)
+    // 3: claim-window expiry — height <= scratch0. Missing it is permanent for
+    //    the beneficiary: due (state1) only advances on a successful claim, so
+    //    claims freeze until the recovery close at recoveryStartHeight.
     { opcode: 'assert_less_or_equal', destination: 'state0', left: 'height', right: 'scratch0', predicate: bd, immediate: 0n },
     // 4: explicit per-call cap
     { opcode: 'assert_less_or_equal', destination: 'state0', left: 'payout', right: 'immediate', predicate: bd, immediate: params.perCallCapMicronoid },
