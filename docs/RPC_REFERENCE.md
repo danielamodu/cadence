@@ -487,3 +487,176 @@ state-growth  2,500 μNOID × occupancy-pressure multiplier per net-new live slo
 
 ---
 
+## 7. Native finance readouts (read-only for Cadence)
+
+### 7.1 Methods (exact params/results from source)
+
+| Method | Params | Result |
+|---|---|---|
+| `paranoid_getNativeProtocol` | `[]` | `NativeProtocolInfo` (§7.2) |
+| `paranoid_getNativeMarket` | `[asset_id]` (64-char hex) | `NativeMarketDetails{height:u64, block_hash, state_root, item: NativeCatalogItem\|null}` — `item:null` for unknown asset (struct `Option`; live-confirm in `T1.4`) |
+| `paranoid_getNativeCatalog` | `[kind, cursor\|null, limit]` | `NativeCatalogPage{kind,height,block_hash,state_root,scanned,items[],next}`; `kind ∈ markets\|collections\|nft_listings` |
+| `paranoid_getNativeHoldings` | `[owner, cursor\|null, limit]` | `NativeHoldingsPage{owner,key_index\|null,height,block_hash,state_root,holdings[],next}` |
+| `paranoid_walletGetNativeHoldings` | `[cursor\|null, limit]` | same page for active wallet |
+| `paranoid_walletNativePending` | `[]` | `NativeWalletPending[]` |
+| `paranoid_walletPreviewNative` | `[request]` | `NativeWalletPreview` (§7.3) — local node, wallet-owner scope |
+| `paranoid_walletSubmitNative` | `[request, plan_id]` | `NativeWalletSubmitResult{txid,plan_id,fee_micronoid,fee_limit_micronoid}`; node rebuilds + checks review binding/parent/active wallet before producing Owner capsule |
+| `paranoid_walletDismissNativePending` | `[txid]` | `()` — **in v2.1.0 source (`api.rs`) but absent from the docs native-RPC table** |
+| `paranoid_prepareNativeIntent` | `[owner, request, expected_parent_hash?]` | `NativeClientPlan` (§8.2) — client-authorized path for **native ops only** |
+
+`NativeHolding{root, kind:u16, opening_hex, dependency_hex?, slot_index:u32, creation_id:string, amount_micronoid:string, unlock_height:u64, reserved:bool}`.
+Cursors bind owner/kind + height + block hash; if canonical State changes mid-pagination,
+restart from page 1. Clients must decode each opening and bind root/slot/creation-id/definition
+to the returned `(height, block_hash, state_root)` snapshot (numbers below are strings where
+the protocol uses exact integer strings; heights are JSON numbers).
+
+### 7.2 `NativeProtocolInfo` (exact)
+
+```text
+tip_height:u64, activation_height:u64|null, active_at_next_block:bool, runtime_available:bool,
+initial_creator_purchase:bool, nft_batch_limit:usize|null, token_decimals:u8 (=6),
+minimum_launch_whole_tokens:string, maximum_launch_whole_tokens:string,
+minimum_backing_micronoid_per_whole_token:string,
+pages:usize|null, headers:usize|null, actions:usize|null, markets:usize|null,
+trade_policies:usize|null, trade_funding_inputs:usize|null
+```
+
+### 7.3 Wallet request actions + preview fields
+
+`NativeWalletRequest` is tagged by `action`, unknown fields reject. Exact variants:
+`create_token{whole_tokens:string, metadata_hash, initial_buy_units?:string}`,
+`transfer_token{asset_id, units:string, recipient}`,
+`burn_token{asset_id, units:string}`,
+`trade{asset_id, buy:bool, gross_input:string, minimum_output?:string, slippage_bps?:u16, valid_until?:u64}`,
+`create_collection{maximum_items:string, metadata_hash}`,
+`mint_nft{collection_id, metadata_hash}`,
+`mint_nfts{collection_id, metadata_hashes:string[] (nonempty)}`,
+`transfer_nft{collection_id, serial:string, recipient}`,
+`burn_nft{collection_id, serial:string}`,
+`list_nft{collection_id, serial, ask_micronoid:string, expiry_height:u64}`,
+`buy_nft{collection_id, serial, maximum_ask_micronoid:string}`,
+`cancel_listing{collection_id, serial}`.
+Trade defaults: 100 bps slippage, expiry 3 heights after candidate (explicit expiry within 30
+blocks); supplying `minimum_output` fixes the bound directly. `NativeWalletPreview` echoes
+`plan_id, txid, owner, key_index, height, parent_hash, state_root, request, fee_micronoid,
+fee_limit_micronoid?, noid_debit_micronoid, noid_credit_micronoid, reserve_deposit_micronoid?,
+initial_buy_cost_micronoid?, redemption_micronoid?, quoted_output?, minimum_output?,
+valid_until?, asset_id?, collection_id?, serial?, last_serial?, input_count, output_count, pending_quote?`.
+
+### 7.4 Token / curve / DEX economics (exact formulas)
+
+- Fungible tokens: fixed supply, **6 decimals** (both NOID and token), minimum **100,000 whole tokens**;
+  creator funds **≥ 0.001 NOID backing per whole token** (100,000 tokens ⇒ 100 NOID backing, plus fee;
+  5,000,000 ⇒ 5,000 NOID). No later minting, no creator reserve withdrawal. Reserve and trading
+  liquidity are **separate** State objects; all outstanding tokens (incl. curve/DEX-held) count
+  toward reserve obligations. ABI 3 contract outputs are a different system from native token
+  balances — Cadence locks μNOID in ABI 3 and reads native metrics read-only (per `SPEC.md` non-goals;
+  no documented hook routes curve/DEX proceeds into ABI 3).
+- Burn/redemption (atomic): `payout = floor(R·q/S)`, `next_reserve = R − payout`,
+  `next_outstanding = S − q` (R = reserve μNOID, S = outstanding base units, q = burned units).
+- Standard curve: with initial supply `S0` (base units) and sold quantity `q`:
+  `curve allocation = 3·S0/5`, `graduation token liquidity = 2·S0/5`,
+  **`C(q) = ceil((3·S0·q + 5·q·q) / (900·S0))` μNOID**, graduation cash `= S0/250`,
+  marginal price `= (3·S0 + 10·q)/(900·S0)` NOID/token (starts 1/300, ends 1/100).
+  Examples: S0=100,000 ⇒ backing 100 NOID, curve 60,000, DEX 40,000, graduation cash 400 NOID;
+  S0=5,000,000 ⇒ 5,000 / 3,000,000 / 2,000,000 / 20,000.
+- Optional atomic initial buy at creation: `0 ≤ q ≤ 3·S0/5`; creation pays full backing +
+  `C(q)` + network fee, assigns q to creator; buying the **entire** curve allocation creates
+  the permanent DEX pool immediately (`2·S0/5` tokens, `S0/250` μNOID, `S0/25` locked pool shares).
+  Reaching the allocation by trading also graduates automatically in the same transition;
+  crossing buys may spend remainder against the new pool, unusable dust returned.
+- DEX (post-graduation, permanent locked liquidity, no user LP): `fee = ceil(30·g/10000)` (0.3% of
+  gross input g, rounded up, stays in pool), `effective = g − fee`,
+  `output = floor(y·effective/(x+effective))`. Network fee quoted separately.
+- Native block budgets (in addition to page/input/call budgets): ≤48 trade policies, ≤64 shared
+  funding inputs, ≤128 typed actions, ≤4 markets per block.
+
+### 7.5 Decoding market readouts (for `T1.4` finance reader)
+
+`getNativeMarket` returns typed holdings (`NativeCatalogItem{key, primary:NativeHolding, related:NativeHolding[]}`),
+**not** pre-computed numbers: Cadence decodes `opening_hex` per kind. Opening framing:
+`NOIDAS21` (8) + LE `u16` version=1 + LE `u16` kind + LE u128 fields; general decoder bound
+204 bytes. Relevant `NativeKind` IDs: 1 FungibleDefinition (8 fields/140 B), 2 TokenBalance
+(6/108), 3 TokenReserve (6/108), 32 MarketDefinition (8/140), 33 MarketPool (8/140 per docs table;
+source `MARKET_FIELDS=12` for market openings — see note below), 48 LaunchDefinition (8/140),
+49 LaunchState (8/140 per docs table).
+Field semantics (struct declaration order in v2.1.0 source; canonical packing defined by the
+encoders in `noid_tx/src/native_assets.rs`, `.../market.rs`, `.../launch.rs`):
+
+- `FungibleDefinition{asset:AssetId, issuer:Address, initial_supply:u64, route, metadata:Digest}`
+- `TokenReserve{asset:AssetId, reserve_micronoid:u64, outstanding_units:u64, initial_supply:u64, definition_root:Address}`
+- `LaunchDefinition{asset:AssetId, market_genesis:Digest, initial_supply:u64, definition_root:Address, profile:u64}` (`profile=1`; `LAUNCH_MIN_WHOLE_TOKENS=100_000`)
+- `LaunchState{launch:LaunchId, inventory_units:u64, market_noid:u64, generation:u64, queue_root:Digest, registered_height:u64, timeout_height:u64, request_count:u16, phase}` — `q_sold = initial_supply − inventory_units` (with initial-buy accounting per launch rules); `market_noid` is curve cash custody.
+- `MarketDefinition{genesis:Digest, base:AssetId, quote:AssetId, profile:u64}` (`profile=1`, `MARKET_FEE_BPS=30`)
+- `PoolState{pool:PoolId, base_reserve:u64, quote_reserve:u64, total_shares:u64, locked_shares:u64, queue_root:Digest, generation:u64, registered_height:u64, timeout_height:u64, request_count:u16, phase, base_is_noid:bool}`
+
+Note: docs table lists MarketPool/LaunchState as 8-field/140-byte openings while `market.rs`
+defines `MARKET_FIELDS=12` (`MAX_MARKET_OPENING_BYTES = 12 + 16·12`). T1.4 must decode with
+the **source encoder for the exact kind** and validate against live `getNativeMarket` traces
+before trusting any curve/backing number — do not hard-code the docs table's byte counts.
+
+---
+
+## 8. Signing handoff (zero-custody) — what actually exists in v2.1.0
+
+### 8.1 No browser-wallet signing API (CONFIRMED absence within audited sources)
+
+- The complete v2.1.0 method list (`api.rs`) contains **no** browser/extension/`window.*`
+  signing method and **no** `prepareObjectCall`-style client-authorization method for ABI 3.
+- Release assets on `parano1d.org` (v2.1.0): Core archives (node/CLI/miner) +
+  desktop GUI wallet (`.deb`/`.dmg`/Windows setup `.exe`) — no browser extension.
+  GUI is the native Rust/Iced desktop wallet (F7 Contracts, F4 Receipts, F2 Tokens, F3 NFT).
+- The only `browser` mention in the crawled docs is a warning that JS `Number` cannot
+  represent all u64 values. **Cadence must not plan on any official browser wallet API**
+  (`ARCHITECTURE.md` already conditions extension integration on one existing — it does not).
+
+### 8.2 Available handoff paths
+
+1. **User's own node + GUI/CLI (primary, documented):** Cadence generates the opening via the
+   user's node (`createObject` / CLI constructors), gates the Recovery-Pack download, then hands
+   over exact zero-custody commands for the user's local wallet:
+   ```text
+   parano1d-cli contract protocol
+   parano1d-cli contract payment <payee-o1-address> <expiry-height> --max-fee 1 --out payment.json
+   parano1d-cli contract fund payment.json 10
+   parano1d-cli contract watch payment.json
+   parano1d-cli contract instances payment.json --limit 64
+   parano1d-cli contract call payment.json <slot> <creation-id> --close --preview
+   parano1d-cli contract call payment.json <slot> <creation-id> --close --expected-txid <reviewed-txid> --out closing.json
+   parano1d-cli contract receipt payment.json <confirmed-txid> --out closing.receipt
+   parano1d-cli contract verify closing.receipt
+   ```
+   CLI amounts are decimal NOID (≤6 dp), RPC amounts integer μNOID — never mix. CLI subcommands:
+   `protocol, payment, vault, allowance, budget, recurring, vesting, create, fund, watch, status,
+   instances, call, receipt, verify, restore` (docs `reference/cli` + `contracts/api`); per docs,
+   `parano1d-cli contract <command> --help` is authoritative for exact arguments.
+   `call --preview` reviews an exact instance; `--expected-txid` binds the reviewed body;
+   `--out` must name a **new** file; default confirmation wait 600 s (`--wait-seconds 0` = submit-only).
+   The receiving/recovery wallet must be active for the closing call (by inclusion height).
+2. **Cadence API co-located with node (loopback owner):** may call contract + verify methods
+   server-side for read/verify/preview purposes. It still never holds user secrets; funding/calling
+   through the server wallet would make Cadence a custodian and is out of scope.
+3. **Client-authorized native intents (native finance only):** `paranoid_prepareNativeIntent[owner, request, expected_parent_hash?]`
+   returns `NativeClientPlan{schema_version:1, plan_id, intent_id, owner, candidate_height,
+   parent_header_hex (212 B), chain_id, epoch_anchor, owner_authorization_version, intent_kind:
+   operation|trade, unsigned_intent_hex, review}`. Client verifies schema/chain/parent/anchor,
+   recomputes plan identity (`BLAKE3("NOIDNativeClientPlan1" ‖ parent ‖ owner ‖ anchor ‖ len_le32 ‖ request_json ‖ unsigned_intent)`),
+   produces the **Owner capsule** client-side, verifies it locally, submits bytes via
+   `paranoid_submitTxIntent`. Plans reserve nothing; mismatched parent ⇒ error `-32041`.
+   **There is no equivalent prepare-client method for ABI 3 calls in v2.1.0.**
+4. **Raw intent submission:** `paranoid_submitTxIntent` (operator-token callable) accepts
+   externally authorized canonical intents — usable only with wallet software that produces them (path 1/3).
+
+### 8.3 Binaries (for `T0.3`; recorded here because T0.2 cites `--help`)
+
+Core archive contains exactly three executables: `parano1d` (node/wallet backend/miner),
+`parano1d-cli` (thin RPC client, holds no key; `-r/--rpc`, `-j/--json`, `--rpc-timeout`, env
+`NOID_RPC`), `parano1d-miner`. v2.1.0 archives exist for Windows x86_64 (`.zip`),
+Linux x86_64/aarch64, macOS x86_64/aarch64 — **Windows is a first-class target**; `T0.3` still
+must probe `--check-hardware` (final line `NODE READY`; SSE4.1+PCLMULQDQ or NEON+PMULL) and
+live sync on this host. Node flags include `--mode node|miner|extminer`, `--data-dir`,
+`--rpc-listen` (default `127.0.0.1:9601`), `--p2p-listen` (default `0.0.0.0:9600`),
+`--v2-large-blocks`, `--purge-state`, `--check-hardware`. No retention flag exists (§5.4).
+
+---
+
