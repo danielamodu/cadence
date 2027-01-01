@@ -37,10 +37,10 @@
 
 ## Milestone 1: Repo Scaffold & Core Protocol Engine *(Jan 2–3)*
 
-- [ ] **T1.1 — Initialize `pnpm` monorepo scaffold**
+- [x] **T1.1 — Initialize `pnpm` monorepo scaffold**
   - What: Create root `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, and workspace stubs for `packages/core`, `packages/cli`, `apps/api`, `apps/web` with Vitest configured.
   - Done when: `pnpm install`, `pnpm typecheck`, and `pnpm test` execute cleanly across empty workspaces.
-  - Verify: `pnpm typecheck; pnpm test` exits 0.
+  - Verify: `pnpm typecheck; pnpm test` exits 0. *(Verified 2027-01-01: pnpm 9.15.9, Node v26.15.0 — `install`, `typecheck`, `test`, and `build` all exit 0 across `@cadence/core|cli|api|web`; smoke tests green. Note: stray `~/pnpm-workspace.yaml` stub + broken Node26 corepack pnpm shim renamed aside, see `DECISIONS.md`.)*
 
 - [ ] **T1.2 — Implement `units.ts` (`microNOID` exact `bigint`/`u64` math)**
   - What: Exact `u64` bounds (`0` to `2^64 - 1`), `NOID <-> microNOID` conversion (`1 NOID = 1_000_000n`), checked arithmetic helpers, dust & fee-margin calculators.
