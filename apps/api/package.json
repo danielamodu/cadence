@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
     "@cadence/core": "workspace:*",
+    "@hono/node-server": "^2.2.0",
     "hono": "^4.7.0"
   },
   "devDependencies": {

@@ -104,10 +104,10 @@
 
 ## Milestone 4: Backend API & Stateless Verification Service *(Jan 9–10)*
 
-- [ ] **T4.1 — Build Hono API (`apps/api`) with persistent SQLite non-consensus index & offline fallback**
+- [x] **T4.1 — Build Hono API (`apps/api`) with persistent SQLite non-consensus index & offline fallback**
   - What: Implement `/api/health`, `/api/cohorts`, `/api/cohorts/:slug`, `/api/cohorts/:slug/export`, `POST /api/cohorts`, and `POST /api/verify-bundle`. Store only public metadata, openings, cached receipts, and last-verified state snapshots (zero keys). Enforce immutable `cohort_hash`, strict separation of `CONFIRMED_LOCKED` vs `UNFUNDED` openings, unique `(address, creation_id)` keying + duplicate-commitment warning, payload size caps (`<= 256 KB`, `<= 64` receipts), rate limiting, explicit `self_declared: true` flagging on `token_id` links, boot-time idempotent showcase seeding, and graceful degraded snapshot read mode when RPC is offline.
   - Done when: All endpoints validate input strictly, reject oversized/malformed/spliced payloads, survive simulated RPC downtime without HTTP 500 on cohort reads, and re-seed cleanly on fresh DB boot.
-  - Verify: API integration test suite passes (`pnpm --filter @cadence/api test`) including RPC-down fallback and oversized-bundle rejection tests.
+  - Verify: API integration test suite passes (`pnpm --filter @cadence/api test`) including RPC-down fallback and oversized-bundle rejection tests. *(Verified 2027-01-02: `apps/api` built on Hono + `@hono/node-server` + Node built-in `node:sqlite` (`DatabaseSync`, WAL, `(slot_index, creation_id)` unique index per D2); typecheck, build, and 5/5 integration tests pass — covering online/offline `/api/health`, `cohort_hash` sealing, `UNFUNDED` exclusion, duplicate `(slot_index, creation_id)` 409 rejection, RPC-down cached snapshot 200 fallback, >256 KiB → 413, >64 receipts → 400, tampered/offline `/api/verify-bundle`, and boot-time idempotent seeding.)*
 
 - [ ] **T4.2 — Seed staggered real verified showcase cohort durable through Jan 29, 2027**
   - What: Commit and seed `docs/traces/showcase_cohort.bundle.json` containing staggered real commitments: (a) at least 1 claimed continuing-call receipt + remaining tranches locked past **Jan 29, 2027** (`VALID + UNSPENT` throughout voting & judging), and (b) 1 completed/closed instance (`VALID + SPENT_CLOSED`), paired with real native token readout context if available.
