@@ -660,3 +660,42 @@ live sync on this host. Node flags include `--mode node|miner|extminer`, `--data
 
 ---
 
+## 9. Deviations from `SPEC.md`/`ARCHITECTURE.md` assumptions (logged in `DECISIONS.md`)
+
+| # | Plan assumption | v2.1.0 reality | Required plan change (when its task runs) |
+|---|---|---|---|
+| D1 | `paranoid.*` dotted namespace | `paranoid_*` underscore prefix | `T1.3` client uses `paranoid_` |
+| D2 | Instance key `(address, creation_id)` | Live identity is `(slot_index, creation_id)` under a commitment-address owner; slots are reused with fresh `creation_id`s | `T4.1` DB + `T2.3` packs key by `(slot_index, creation_id)` **and** record address/commitment |
+| D3 | Browser wallet-extension signing “only if exists” (open question) | No such API in v2.1.0 (full method list + release assets audited) | Handoff = §8.2 paths only; remove extension dependency from `T5.3` critical path |
+| D4 | `/verify` may call user RPC directly from browser | Contract methods need local-owner scope; browser→loopback RPC behavior (Origin/CORS) **UNCONFIRMED** | Default to co-located API loopback path; CLI offline path as trustless fallback; probe browser behavior in `T0.3`/`T1.3` before claiming direct-node mode |
+| D5 | Operator-token API could verify bundles remotely | Operator scope excludes all contract methods incl. `verifyObjectReceipt`; includes `verifyReceipt` (payments) + `submitTxIntent` | `T4.1` topology: API loopback-co-located with node (per `ARCHITECTURE.md` VPS note, now mandatory for contract reads) |
+| D6 | Pruning proof via “prune/omit block body” mechanism/flags | Fixed 42-block retention, automatic, no flag; `--purge-state` ≠ pruning control | `T3.3`: prove by aging >42 blocks / fresh-node verification, not a flag |
+| D7 | `tranche_vesting` guessed semantics | Exact: deadline=`mature_at`, claim=recovery=beneficiary, one tranche/call, due advances from previous due, `min_retained=max_fee` | `T2.2` adapter implements this exactly; custom program must beat this baseline explicitly |
+| D8 | “Receipt verification via RPC or official WASM/CLI verifier if confirmed” | Node RPC verification only (two formats, §5.1); no standalone/WASM verifier documented; `pruv verify` is Z3 program-spec checking | `T3.1`: historical verdict = node `verifyObjectReceipt` (+ lineage checks Cadence-side); any offline check is Cadence-built and must be proven vs node |
+
+### UNCONFIRMED items (explicit, bounded — none blocks the documented lifecycle)
+
+1. Browser-originated requests to a user's loopback node (Origin/CORS handling) — probe in `T0.3`.
+2. Live response samples for every schema (no node was run in `T0.2` by task boundary) — capture in `T0.3`/`T1.3`/`T1.4`; schema *definitions* above are source-exact.
+3. `getNativeMarket` unknown-asset behavior (`item:null` inferred from `Option` type) — live-confirm in `T1.4`.
+4. Byte-exact packing order inside native openings — defined by v2.1.0 encoders named in §7.5; decode must be trace-validated in `T1.4` (docs byte-count table conflicts with `MARKET_FIELDS=12`).
+5. Whether a public mainnet HTTPS RPC exists — docs assume loopback node; `T0.3` probes deployment options. No public RPC is documented in the crawled set.
+
+---
+
+## 10. T0.2 verification
+
+- [x] Every `paranoid_*` method needed for opening (`createObject`), funding (`walletFundObject`),
+      preview/claim/close (`previewObjectCall`/`walletCallObject`), status/instances/live-State
+      (`getObjectStatus`/`getObjectInstances`/`getSlot`), receipt export/verify/import
+      (`exportObjectReceipt`/`verifyObjectReceipt`/`walletImportObjectReceipt`/`verifyReceipt`),
+      fees (`estimateFeeDetailed`), pruning/finality rules, and curve/DEX reads
+      (`getNativeProtocol`/`getNativeMarket`/`getNativeCatalog`) is documented above with exact
+      positional params and result fields traced to docs + v2.1.0 source.
+- [x] ABI 3: all 10 opcodes, 4 registers, 24 operands, 6 predicate sources, JSON step schema,
+      699-byte opening layout, and the exact `tranche_vesting` template program recorded (§3.5, §4).
+- [x] Signing handoff determined from evidence (§8): no browser API; CLI/GUI + client-native-intent paths exact.
+- [x] Zero guessed method names or consensus parameters remain. Remaining unknowns are runtime
+      behaviors outside the documented contract surface, listed in §9 with owning tasks (`T0.3`/`T1.3`/`T1.4`).
+- Deviations D1–D8 logged in `DECISIONS.md` (2027-01-01). `SPEC.md`/`ARCHITECTURE.md` text is
+  **not** silently rewritten by this audit; each deviation is applied when its owning task runs.
