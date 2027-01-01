@@ -66,10 +66,10 @@
   - Done when: Valid programs pass with a structured safety report; invalid or unsafe programs (>16 ops, intermediate `u64` overflow, `deadline <= final_unlock`, sub-dust terminal trap, unreachable branch) are flagged/rejected with clear error codes.
   - Verify: `pnpm --filter @cadence/core test analyzer.test.ts`. *(Verified 2027-01-01: 26/26 analyzer tests pass — valid program clean; every rejection/warning code covered incl. EARLY_RECOVERY_OVERRIDE boundary at exactly +100 blocks. Full core suite 70/70, typecheck exit 0.)*
 
-- [ ] **T2.2 — Author custom ABI 3 release program + template compatibility adapter**
+- [x] **T2.2 — Author custom ABI 3 release program + template compatibility adapter**
   - What: Implement at least **one genuinely custom non-template 16-instruction consensus-native program** (e.g., *Cliff + Stepped Tranche Release with Per-Call Cap & Post-Schedule Recovery Window* — zero off-chain oracle claims) alongside exact descriptor mapping for Parano1d's native `tranche_vesting` (*Gradual Unlock*).
   - Done when: Both modes produce valid public openings accepted by the Parano1d node/RPC and clearly label their mode (`CUSTOM_ABI3` vs `STANDARD_TEMPLATE`).
-  - Verify: Static analyzer passes + live node accepts opening construction without error.
+  - Verify: Static analyzer passes + live node accepts opening construction without error. *(Verified 2027-01-01: analyzer clean on both (custom: zero issues with schedule facts); live `paranoid_createObject` on synced WSL2 node accepted both — template opening == custom-equivalent opening byte-for-byte, custom 9-instruction program echoed exactly, all 699-byte openings in `docs/traces/t22_live_createobject.json`. Modes labeled `STANDARD_TEMPLATE` / `CUSTOM_ABI3`.)*
 
 - [ ] **T2.3 — Implement Two-Stage Opening & Cohort Bundle serializer (`abi3/openings.ts`)**
   - What: Schema-validated serialization supporting Stage 1 pre-funding Opening Packs (preimage + Poseidon2b commitment before `creation_id` exists) and Stage 2 post-funding/post-claim Cohort Recovery Packs (binding `(address, creation_id)`, ordered successor openings, and immutable `cohort_hash`).

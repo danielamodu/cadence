@@ -1,0 +1,411 @@
+{
+ "height": 447444,
+ "walletAddress": "o10wctjgnqt3ge7x0k04zf9lx3m7g54vdy8mn9w3yww9dfttpnfw2sqtmsvk",
+ "template": {
+  "abi_version": 3,
+  "state": [
+   "0",
+   "447544"
+  ],
+  "address": "o13qfmxfr7p4u0nw55at55pmxvda25nz3yq8cxvsydkswgamnwak6q78cc6y",
+  "opening_hex": "4e4f49444f424a3303004928010000000000000000000000000000000000000000000000000000000000c821010000000000000000000000000040420f00000000000000000000000000023801000000000000000000000000000000000000000000000000000000000052200100000000000000000000000000400b0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000038d40600000000007bb0b922605c519f19f67d4492fcd1df914ab1a43ee657448e715a95ac334b957bb0b922605c519f19f67d4492fcd1df914ab1a43ee657448e715a95ac334b9514e10900000000007bb0b922605c519f19f67d4492fcd1df914ab1a43ee657448e715a95ac334b957bb0b922605c519f19f67d4492fcd1df914ab1a43ee657448e715a95ac334b95a086010000000000a08601000000000040420f000000000009",
+  "code_id": "40f75fcd6a933a66c50f987748f66fbfca0de3e1c1443b4ea3d631cde8d98a97",
+  "state_hex": "000000000006d4380000000000000000",
+  "program": [
+   {
+    "opcode": "assert_less_or_equal",
+    "destination": "state0",
+    "left": "state1",
+    "right": "height",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "assert_equal",
+    "destination": "state0",
+    "left": "payout",
+    "right": "immediate",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "1000000"
+   },
+   {
+    "opcode": "add",
+    "destination": "state0",
+    "left": "state0",
+    "right": "payout",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "add",
+    "destination": "state1",
+    "left": "state1",
+    "right": "immediate",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "2880"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   }
+  ],
+  "claim_authority": "o10wctjgnqt3ge7x0k04zf9lx3m7g54vdy8mn9w3yww9dfttpnfw2sqtmsvk",
+  "recovery_authority": "o10wctjgnqt3ge7x0k04zf9lx3m7g54vdy8mn9w3yww9dfttpnfw2sqtmsvk",
+  "claim_recipient": "o10wctjgnqt3ge7x0k04zf9lx3m7g54vdy8mn9w3yww9dfttpnfw2sqtmsvk",
+  "recovery_recipient": "o10wctjgnqt3ge7x0k04zf9lx3m7g54vdy8mn9w3yww9dfttpnfw2sqtmsvk",
+  "deadline_height": 647444,
+  "max_fee_micronoid": 100000,
+  "max_payout_micronoid": 1000000,
+  "min_retained_micronoid": 100000,
+  "claim_can_continue": true,
+  "claim_can_close": false,
+  "recovery_can_continue": false,
+  "recovery_can_close": true,
+  "unrestricted_payout_recipient": false
+ },
+ "templateCustomEquivalentOpeningMatches": true,
+ "custom": {
+  "abi_version": 3,
+  "state": [
+   "0",
+   "447544"
+  ],
+  "address": "o1lsxxcay5vzqu8usvpkm8dgqv3fncuan3stye29plgztyqw2lhgxs54rv8r",
+  "opening_hex": "4e4f49444f424a330300492801000000000000000000000000000000000000000000000000000000000062200100000000000000000000000000e80300000000000000000000000000004911010000000000000000000000000000000000000000000000000000000000c921010000000000000000000000000040420f00000000000000000000000000c821010000000000000000000000000040420f000000000000000000000000003238010000000000000000000000000000000000000000000000000000000000c920010000000000000000000000000080969800000000000000000000000000023801000000000000000000000000000000000000000000000000000000000052200100000000000000000000000000400b00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000038d40600000000007bb0b922605c519f19f67d4492fcd1df914ab1a43ee657448e715a95ac334b957bb0b922605c519f19f67d4492fcd1df914ab1a43ee657448e715a95ac334b95603d0700000000007bb0b922605c519f19f67d4492fcd1df914ab1a43ee657448e715a95ac334b957bb0b922605c519f19f67d4492fcd1df914ab1a43ee657448e715a95ac334b95a086010000000000a08601000000000040420f000000000009",
+  "code_id": "868252985ed0956c67c1c03609b83f373f38fa1dcf778bc3e95b47c475f4da81",
+  "state_hex": "000000000006d4380000000000000000",
+  "program": [
+   {
+    "opcode": "assert_less_or_equal",
+    "destination": "state0",
+    "left": "state1",
+    "right": "height",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "add",
+    "destination": "scratch0",
+    "left": "state1",
+    "right": "immediate",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "1000"
+   },
+   {
+    "opcode": "assert_less_or_equal",
+    "destination": "state0",
+    "left": "height",
+    "right": "scratch0",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "assert_less_or_equal",
+    "destination": "state0",
+    "left": "payout",
+    "right": "immediate",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "1000000"
+   },
+   {
+    "opcode": "assert_equal",
+    "destination": "state0",
+    "left": "payout",
+    "right": "immediate",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "1000000"
+   },
+   {
+    "opcode": "add",
+    "destination": "scratch1",
+    "left": "state0",
+    "right": "payout",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "assert_less_or_equal",
+    "destination": "state0",
+    "left": "scratch1",
+    "right": "immediate",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "10000000"
+   },
+   {
+    "opcode": "add",
+    "destination": "state0",
+    "left": "state0",
+    "right": "payout",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "add",
+    "destination": "state1",
+    "left": "state1",
+    "right": "immediate",
+    "predicate": {
+     "source": "before_deadline",
+     "inverted": false
+    },
+    "immediate": "2880"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   },
+   {
+    "opcode": "keep",
+    "destination": "state0",
+    "left": "state0",
+    "right": "state0",
+    "predicate": {
+     "source": "always",
+     "inverted": false
+    },
+    "immediate": "0"
+   }
+  ],
+  "claim_authority": "o10wctjgnqt3ge7x0k04zf9lx3m7g54vdy8mn9w3yww9dfttpnfw2sqtmsvk",
+  "recovery_authority": "o10wctjgnqt3ge7x0k04zf9lx3m7g54vdy8mn9w3yww9dfttpnfw2sqtmsvk",
+  "claim_recipient": "o10wctjgnqt3ge7x0k04zf9lx3m7g54vdy8mn9w3yww9dfttpnfw2sqtmsvk",
+  "recovery_recipient": "o10wctjgnqt3ge7x0k04zf9lx3m7g54vdy8mn9w3yww9dfttpnfw2sqtmsvk",
+  "deadline_height": 474464,
+  "max_fee_micronoid": 100000,
+  "max_payout_micronoid": 1000000,
+  "min_retained_micronoid": 100000,
+  "claim_can_continue": true,
+  "claim_can_close": false,
+  "recovery_can_continue": false,
+  "recovery_can_close": true,
+  "unrestricted_payout_recipient": false
+ },
+ "customProgramMatches": true,
+ "analyzerOk": true
+}

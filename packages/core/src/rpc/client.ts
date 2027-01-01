@@ -120,22 +120,10 @@ export interface ObjectProtocolInfo {
   classes: ObjectClassLimits[];
 }
 
-export type Opcode =
-  | 'keep' | 'move' | 'add' | 'subtract' | 'min' | 'max'
-  | 'less_than' | 'equal' | 'assert_equal' | 'assert_less_or_equal';
+// ABI 3 enum types are defined once in ../abi3/instructions.js (exact v2.1.0 model).
+import type { Opcode, RegisterName, OperandName, PredicateSource } from '../abi3/instructions.js';
 
-export type RegisterName = 'state0' | 'state1' | 'scratch0' | 'scratch1';
-
-export type OperandName =
-  | RegisterName
-  | 'immediate' | 'height' | 'fee' | 'payout' | 'retained' | 'input_amount'
-  | 'before_deadline' | 'after_deadline' | 'terminal' | 'has_payout'
-  | 'zero' | 'one'
-  | 'payout_owner0' | 'payout_owner1' | 'payout_owner2' | 'payout_owner3'
-  | 'input_creation_id' | 'input_slot' | 'retained_slot' | 'payout_slot';
-
-export type PredicateSource =
-  | 'always' | 'before_deadline' | 'terminal' | 'has_payout' | 'scratch0' | 'scratch1';
+export type { Opcode, RegisterName, OperandName, PredicateSource };
 
 export interface ObjectProgramStep {
   opcode: Opcode;
