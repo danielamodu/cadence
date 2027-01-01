@@ -80,10 +80,10 @@
 
 ## Milestone 3: Live Contract Lifecycle & Dual-Proof Verifier *(Jan 6–8)*
 
-- [ ] **T3.1 — Implement `CadenceEvidenceBundle`, Lineage Check & Dual-Proof Verifier (`receipts/`)**
+- [x] **T3.1 — Implement `CadenceEvidenceBundle`, Lineage Check & Dual-Proof Verifier (`receipts/`)**
   - What: Implement `verifyLineage(bundle)` (enforcing unbroken `initialOpening -> receipt_1 -> ... -> latestCommitment` continuity against splice attacks), `verifyHistory(bundle, rpc)` (portable receipt check), and `verifyLiveState(latestCommitment, bundle, rpc)` (distinguishing `UNSPENT`, `SPENT_CLOSED`, `SPENT_UNTRACKED`, and `UNKNOWN_OFFLINE`).
   - Done when: Verifier never conflates historical receipt validity with current unspentness, detects 1-byte tampered receipts AND spliced receipt/commitment bundles immediately, and handles offline RPC cleanly.
-  - Verify: `pnpm --filter @cadence/core test receipts.test.ts`.
+  - Verify: `pnpm --filter @cadence/core test receipts.test.ts`. *(Verified 2027-01-01: 9/9 tests — valid+unspent, valid+closed, spent-untracked, tampered receipt INVALID, two splice variants INVALID, offline → ERROR/UNKNOWN_OFFLINE, history-valid+live-offline split. CLI `cadence bundle verify` live-smoked against synced WSL2 node: bogus receipt → node `receipt encoding length or marker` → INVALID exit 1, as designed. Full suite + typecheck + build exit 0.)*
 
 - [ ] **T3.2 — Execute real end-to-end contract lifecycle (create → fund → early-reject → claim → close)**
   - What: Using `packages/cli` against the real Parano1d node/testbed, run the full lifecycle on an ABI 3 commitment and save raw JSON traces in `docs/traces/`.

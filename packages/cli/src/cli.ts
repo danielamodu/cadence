@@ -1,10 +1,13 @@
 import type {
+  BundleVerification,
+  CadenceEvidenceBundle,
   ChainInfo,
   NativeProtocolInfo,
   NodeStatus,
   ObjectProtocolInfo,
   Parano1dClient,
 } from '@cadence/core';
+import { verifyBundle } from '@cadence/core';
 
 export interface InspectNodeResult {
   rpcUrl: string;
@@ -68,6 +71,79 @@ export async function runInspectNode(
     client.getNativeProtocol(),
   ]);
   return { rpcUrl, chain, nodeStatus, contractProtocol, nativeProtocol };
+}
+
+export interface BundleVerifyArgs {
+  file: string;
+  rpcUrl: string;
+  json: boolean;
+  timeoutMs: number;
+}
+
+export function parseBundleVerifyArgs(
+  argv: string[],
+  env: Record<string, string | undefined> = process.env,
+): BundleVerifyArgs {
+  let file: string | undefined;
+  let rpcFlag: string | undefined;
+  let json = false;
+  let timeoutMs = 60_000;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--json' || arg === '-j') {
+      json = true;
+    } else if (arg === '--rpc' || arg === '-r') {
+      rpcFlag = argv[++i];
+      if (!rpcFlag) throw new Error('--rpc requires a URL value');
+    } else if (arg === '--timeout') {
+      const raw = argv[++i];
+      const seconds = Number(raw);
+      if (!raw || !Number.isFinite(seconds) || seconds <= 0) {
+        throw new Error('--timeout requires a positive number of seconds');
+      }
+      timeoutMs = Math.floor(seconds * 1_000);
+    } else if (arg && !arg.startsWith('-')) {
+      if (file) throw new Error(`unexpected extra argument: ${arg}`);
+      file = arg;
+    } else {
+      throw new Error(`unknown argument: ${arg}`);
+    }
+  }
+  if (!file) throw new Error('bundle verify requires a bundle file path');
+  return { file, rpcUrl: resolveRpcUrl(rpcFlag, env), json, timeoutMs };
+}
+
+export async function runBundleVerify(
+  client: Parano1dClient,
+  bundle: CadenceEvidenceBundle,
+): Promise<BundleVerification> {
+  return verifyBundle(bundle, client);
+}
+
+export function formatBundleVerification(
+  bundle: CadenceEvidenceBundle,
+  result: BundleVerification,
+): string {
+  const lines = [
+    'Cadence bundle verify',
+    `Mode: ${bundle.mode}  commitment: ${bundle.commitmentAddress}`,
+    `Transitions: ${bundle.transitions.length}`,
+    `Historical & Lineage: ${result.historical.status} (${result.historical.transitionsChecked} receipt(s) verified)`,
+    `Live State: ${result.liveState.status}`,
+  ];
+  if (result.historical.latestCommitmentAddress) {
+    lines.push(`Latest commitment: ${result.historical.latestCommitmentAddress}`);
+  }
+  for (const issue of result.historical.issues) lines.push(`  historical: ${issue}`);
+  for (const detail of result.liveState.details) lines.push(`  live: ${detail}`);
+  return lines.join('\n');
+}
+
+/** Exit code: 0 = historical VALID, 1 = INVALID, 2 = ERROR (could not verify). */
+export function bundleVerifyExitCode(result: BundleVerification): number {
+  if (result.historical.status === 'VALID') return 0;
+  if (result.historical.status === 'INVALID') return 1;
+  return 2;
 }
 
 export function formatInspectNode(result: InspectNodeResult): string {

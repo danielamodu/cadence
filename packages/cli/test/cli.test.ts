@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  bundleVerifyExitCode,
+  formatBundleVerification,
   formatInspectNode,
+  parseBundleVerifyArgs,
   parseInspectArgs,
   resolveRpcUrl,
   type InspectNodeResult,
@@ -29,6 +32,46 @@ describe('parseInspectArgs', () => {
     expect(() => parseInspectArgs(['--bogus'])).toThrow(/unknown argument/);
     expect(() => parseInspectArgs(['--rpc'])).toThrow(/requires a URL/);
     expect(() => parseInspectArgs(['--timeout', '0'])).toThrow(/positive/);
+  });
+});
+
+describe('bundle verify args + format', () => {
+  it('parses file, --rpc, --json, --timeout; requires file', () => {
+    const args = parseBundleVerifyArgs(['my.bundle.json', '--json', '--timeout', '10'], {});
+    expect(args.file).toBe('my.bundle.json');
+    expect(args.json).toBe(true);
+    expect(args.timeoutMs).toBe(10_000);
+    expect(args.rpcUrl).toBe('http://127.0.0.1:9601');
+    expect(() => parseBundleVerifyArgs([])).toThrow(/requires a bundle file/);
+    expect(() => parseBundleVerifyArgs(['a.json', 'b.json'])).toThrow(/extra argument/);
+  });
+
+  it('formats strictly separated verdicts and maps exit codes', () => {
+    const bundle = {
+      mode: 'CUSTOM_ABI3' as const,
+      commitmentAddress: 'o1abc',
+      transitions: [],
+    } as never;
+    const valid = {
+      historical: { status: 'VALID' as const, issues: [], transitionsChecked: 0, latestCommitmentAddress: 'o1xyz', latestOpeningHex: 'aa' },
+      liveState: { status: 'UNSPENT' as const, details: ['live'] },
+    };
+    const text = formatBundleVerification(bundle, valid);
+    expect(text).toContain('Historical & Lineage: VALID');
+    expect(text).toContain('Live State: UNSPENT');
+    expect(bundleVerifyExitCode(valid)).toBe(0);
+    expect(
+      bundleVerifyExitCode({
+        historical: { ...valid.historical, status: 'INVALID' as const },
+        liveState: valid.liveState,
+      }),
+    ).toBe(1);
+    expect(
+      bundleVerifyExitCode({
+        historical: { ...valid.historical, status: 'ERROR' as const },
+        liveState: valid.liveState,
+      }),
+    ).toBe(2);
   });
 });
 

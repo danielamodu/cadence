@@ -7,3 +7,5 @@ export * from './abi3/instructions.js';
 export * from './abi3/analyzer.js';
 export * from './abi3/programs.js';
 export * from './abi3/openings.js';
+export * from './receipts/bundle.js';
+export * from './receipts/verify.js';
