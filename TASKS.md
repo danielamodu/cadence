@@ -52,10 +52,10 @@
   - Done when: Connects to target node/testbed, fetches tip height, handles RPC errors and malformed responses cleanly.
   - Verify: Unit tests with recorded fixtures + live smoke test via `cadence inspect-node`. *(Verified 2027-01-01: core rpc-client tests 8/8 + cli tests 5/5 pass; built `cadence inspect-node` against live WSL2 node → `synced=true`, height 447444, exit 0. Browser-origin probe: `Origin` POST + OPTIONS preflight → 403 empty (see `DECISIONS.md`) — client is server/CLI-side only.)*
 
-- [ ] **T1.4 — Implement Native Finance reader (`rpc/finance.ts`)**
+- [x] **T1.4 — Implement Native Finance reader (`rpc/finance.ts`)**
   - What: Read-only module fetching token metadata, fixed supply, mandatory backing floor (`>= 0.001 NOID`/whole token), bonding-curve `C(q)` reserve backing in `microNOID`, graduation progress, and DEX pool state — explicitly handling `q = 0`, mid-curve, exact graduation threshold, post-graduation DEX, and missing/invalid `token_id` states without division-by-zero or float math.
   - Done when: Parses real RPC responses cleanly across all 5 lifecycle states and computes exact integer backing ratios without floats.
-  - Verify: `pnpm --filter @cadence/core test finance.test.ts` + live token query test.
+  - Verify: `pnpm --filter @cadence/core test finance.test.ts` + live token query test. *(Verified 2027-01-01: 11/11 tests pass (live-fixture decode + synthetic q=0/exact-graduation/missing + tamper rejection); live `fetchTokenFinance` against synced WSL2 node → curve token `sold=11367543647 C(q)=45070760 (== reported)` progress 1894bps backing 1000μ/whole, dex token reserves decode, `ff…` asset → `missing`. Opening packing taken from v2.1.0 source encoders + live traces, NOT the conflicting docs byte table — see `rpc/finance.ts` header.)*
 
 ---
 
