@@ -71,10 +71,10 @@
   - Done when: Both modes produce valid public openings accepted by the Parano1d node/RPC and clearly label their mode (`CUSTOM_ABI3` vs `STANDARD_TEMPLATE`).
   - Verify: Static analyzer passes + live node accepts opening construction without error. *(Verified 2027-01-01: analyzer clean on both (custom: zero issues with schedule facts); live `paranoid_createObject` on synced WSL2 node accepted both — template opening == custom-equivalent opening byte-for-byte, custom 9-instruction program echoed exactly, all 699-byte openings in `docs/traces/t22_live_createobject.json`. Modes labeled `STANDARD_TEMPLATE` / `CUSTOM_ABI3`.)*
 
-- [ ] **T2.3 — Implement Two-Stage Opening & Cohort Bundle serializer (`abi3/openings.ts`)**
+- [x] **T2.3 — Implement Two-Stage Opening & Cohort Bundle serializer (`abi3/openings.ts`)**
   - What: Schema-validated serialization supporting Stage 1 pre-funding Opening Packs (preimage + Poseidon2b commitment before `creation_id` exists) and Stage 2 post-funding/post-claim Cohort Recovery Packs (binding `(address, creation_id)`, ordered successor openings, and immutable `cohort_hash`).
   - Done when: Round-trip export → import produces byte-identical canonical openings across both stages and flags any tampered field or mismatched commitment.
-  - Verify: `pnpm --filter @cadence/core test openings.test.ts`.
+  - Verify: `pnpm --filter @cadence/core test openings.test.ts`. *(Verified 2027-01-01: 15/15 tests pass — 699-byte encoder reproduces live `createObject` openings byte-for-byte (template + custom), bech32m round-trips, Stage-1 pack tamper (definition/opening) rejected, Stage-2 bundle round-trips with hash/lineage/duplicate-key rejection. Full core suite 96/96, typecheck exit 0. Commitment addresses remain RPC-derived; Cadence never re-derives Poseidon2b.)*
 
 ---
 

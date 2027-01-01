@@ -6,3 +6,4 @@ export * from './rpc/finance.js';
 export * from './abi3/instructions.js';
 export * from './abi3/analyzer.js';
 export * from './abi3/programs.js';
+export * from './abi3/openings.js';
