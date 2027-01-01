@@ -153,3 +153,234 @@ contract-commitment outputs. Contract balances are read via §3 methods. Sends s
 
 ---
 
+## 3. Contract (ABI 3 “object”) methods — local-owner scope only
+
+All require local-owner scope (§1.1). `walletFundObject`, `previewObjectCall`,
+`walletCallObject` additionally require an authenticated runtime
+(`paranoid_getContractProtocol.runtime_available == true`).
+
+| Method | Params | Result |
+|---|---|---|
+| `paranoid_getContractProtocol` | `[]` | `ObjectProtocolInfo` (§3.1) |
+| `paranoid_createObject` | `[definition]` | `ObjectInfo` (§3.2). Encodes/validates public terms; **does not broadcast, charge no fee**. Save returned `opening_hex`. |
+| `paranoid_getObjectStatus` | `[opening_hex, slot_index]` | `ObjectStatus{object:ObjectInfo, slot:SlotInfo, matches_opening:bool, tip_height:u64, next_call_height:u64, active_authority}`. **Client must also compare `slot.creation_id` — slot index alone never identifies an incarnation.** |
+| `paranoid_getObjectInstances` | `[opening_hex, from_slot, limit]` | `ObjectInstances{address,height,tip_hash,slots:SlotInfo[],next_slot:u32\|null}`; inclusive cursor, limit 1–256; restart multi-page scan if tip changes |
+| `paranoid_previewObjectCall` | `[request]` | `ObjectCallPreview` (§3.3) |
+| `paranoid_walletFundObject` | `[opening_hex, amount_micronoid:u64, fee_micronoid:u64, expected_sender?]` | `WalletSendResult`. Ordinary payment to the commitment address; `expected_sender` optionally guards active-wallet address |
+| `paranoid_walletCallObject` | `[request]` | `ObjectCallResult{transaction:WalletSendResult, call_height:u64, successor:ObjectInfo\|null, output_slot:u32}` — **submission, not confirmation** |
+| `paranoid_walletGetObjectOpening` | `[address]` | `ObjectInfo` — restores **locally retained** terms only; cannot reconstruct preimages from a chain hash |
+| `paranoid_walletWatchObject` | `[opening_hex]` | `ObjectInfo`; retains terms for future observation / automatic receipt capture |
+| `paranoid_walletListObjectStates` | `[opening_hex, after_root\|null, limit]` (1–64) | `ObjectKnownStates{states:{object,has_balance}[],height,tip_hash,next_root}` — local terms only, balances freshly checked vs State |
+| `paranoid_walletListObjectReceipts` | `[opening_hex, after_cursor\|null, limit]` (1–64) | `ObjectActivityPage{height,tip_hash,entries:ObjectActivityEntry[],next_cursor}` newest-first, both parties, local retention only; entry adds `block_hash`, `canonical:bool` |
+| `paranoid_exportObjectReceipt` | `[opening_hex, txid]` | contract-receipt hex |
+| `paranoid_verifyObjectReceipt` | `[receipt_hex]` | `ObjectReceiptResult{valid:bool, …ObjectCallDetails}` (§5.2); decoded cap 1,110,624 bytes |
+| `paranoid_walletImportObjectReceipt` | `[receipt_hex, expected_opening_hex?]` | verifies + retains; expected opening must match original **or** successor; merges by txid, dedupes, preserves local records, never rolls a live contract back |
+
+### 3.1 `ObjectProtocolInfo` (exact, from source)
+
+```text
+tip_height: u64
+activation_height: u64 | null
+active_at_next_block: bool
+runtime_available: bool
+next_block_time_seconds: u64
+abi_version: u16            // 3
+instructions: usize         // 16
+persistent_registers: usize // 2
+classes: [{class, pages, live_inputs, contract_calls}]
+  // Small 63/504/63 · Large 206/504/63 · Native 63/504/63 (shared values)
+```
+
+### 3.2 Definitions (`createObject` input) — exact fields/types from `object_types.rs`
+
+Tagged by `kind`, `deny_unknown_fields` (unknown fields reject). Heights/amounts are JSON
+numbers (`u64`) **except** custom-program `state[]` and instruction `immediate`, which are
+**canonical decimal u64 strings** (`"0"`…`"18446744073709551615"`; leading zeros, signs,
+floats, >u64 all invalid — enforced by `ObjectInteger` deserializer). Addresses are `o1…` strings.
+
+| `kind` | Fields (exact) |
+|---|---|
+| `refundable_payment` | `payer, payee, expiry_height:u64, max_fee_micronoid:u64` |
+| `timelocked_vault` | `owner, unlock_height:u64, max_fee_micronoid:u64` |
+| `allowance_wallet` | `spending_key, recovery_key, payout_recipient: string\|null, recover_at:u64, max_fee_micronoid:u64, max_payout_micronoid:u64, min_retained_micronoid:u64` |
+| `period_budget_wallet` | all allowance fields + `start_height:u64, period_blocks:u64, budget_micronoid:u64` |
+| `recurring_payment` | `payer, payee, first_due_height:u64, period_blocks:u64, payment_micronoid:u64, recover_at:u64, max_fee_micronoid:u64` |
+| `tranche_vesting` | `beneficiary, first_unlock_height:u64, period_blocks:u64, tranche_micronoid:u64, mature_at:u64, max_fee_micronoid:u64` |
+| `custom_program` | `definition: ObjectProgramDefinition` (below) |
+| `custom` | `opening_hex: string` (validates an already-encoded opening under the same ABI) |
+
+`ObjectProgramDefinition` (no implicit permissions):
+`state:[decimal-string, decimal-string]`, `program: ObjectProgramStep[]` (≤16; trailing
+padded with canonical `keep`), `claim_authority, recovery_authority, claim_recipient,
+recovery_recipient` (addresses), `deadline_height:u64`, `max_fee_micronoid:u64`,
+`max_payout_micronoid:u64`, `min_retained_micronoid:u64`, `claim_can_continue:bool`,
+`claim_can_close:bool`, `recovery_can_continue:bool`, `recovery_can_close:bool`,
+`unrestricted_payout_recipient:bool`.
+
+`ObjectInfo` (result of create/status/watch): the policy fields above plus
+`abi_version:u16, address, opening_hex` (699 bytes), `code_id, state_hex, program` (all 16
+decoded steps), `state:[string,string]`. The address is a Poseidon2b commitment to
+program (`CNTCODE_` domain) + policy (`CNTPOL__`) + live state (`CNTOBJ__`); changing either
+counter changes the address. Wallets group states by immutable terms locally — consensus
+identity is the **exact** commitment.
+
+### 3.3 Call request / preview / result (exact, from source)
+
+```text
+ObjectCallRequest {
+  opening_hex: string, slot_index: u32, creation_id: u64,   // exact incarnation MANDATORY
+  terminal: bool, payout: {address, amount_micronoid:u64} | null,
+  fee_micronoid: u64,                                        // 0 = current minimum, still ≤ policy ceiling
+  expected_recovery: bool|null, expected_authority: string|null,
+  expected_call_height: u64|null, expected_txid: string|null // optional review guards, null-safe
+}
+ObjectCallPreview { txid, call_height:u64, authority, recovery:bool, terminal:bool,
+  fee_micronoid:u64, retained_micronoid:u64, payout: ObjectPayout|null, successor: ObjectInfo|null }
+ObjectCallResult { transaction:{txid,…WalletSendResult}, call_height:u64, successor: ObjectInfo|null, output_slot:u32 }
+```
+
+Required flow: discover exact live instance → `previewObjectCall` → inspect
+txid/height/authority/branch/fee/retained/payout/successor → preserve review → submit via
+`walletCallObject` binding `expected_*` guards (mismatch ⇒ fresh preview; **never edit an
+authorized body silently**) → record txid/successor → wait for inclusion → export receipt.
+A tip change can alter height, branch, inputs and output slots — re-preview.
+
+### 3.4 Lifecycle rules (CONFIRMED, docs/contracts lifecycle + core)
+
+1. **Define (free, off-chain):** opening = program + 2 counters + 2 authorities + 2 closing
+   recipients + deadline + limits. Program/policy immutable across continuing calls; only
+   counters change (successor may have a new address). Anyone may prepare/share terms without tx.
+2. **Fund:** ordinary authorized payment to the commitment address. Creates a live output
+   `(amount, commitment, fresh creation_id)` — **`creation_id` is assigned at funding-output
+   materialization by the State allocator, never at `createObject` time.** Terms file alone is
+   not evidence of funding. Every deposit is independent: two payments to one opening = two
+   instances with separate values/counters; no merging, no shared budget. One call consumes
+   exactly one instance. Funding enabled only when the next candidate block uses the contract
+   relation; funding has its own fee preview; saving terms without funding is free.
+3. **Branch by candidate height `h`:** `h < deadline_height` ⇒ **Claim** branch;
+   `h >= deadline_height` ⇒ **Recovery** branch (`before_deadline := h < deadline`;
+   `after_deadline := h >= deadline`, equality included). Authority proves knowledge of its
+   ordinary spending secret via a fresh wallet capsule bound to the complete logical tx.
+4. **Continue vs close:**
+   - Continue: input = 1 exact contract output → output 0 = successor contract, output 1 =
+     optional permitted payment.
+   - Close (`terminal:true, payout:null`): output 0 = remaining value to the branch's closing
+     recipient; no output 1; no successor.
+5. **Value conservation:** `input = retained + payment + fee`. Continuing calls obey
+   `max_fee_micronoid`, `max_payout_micronoid` (per-call cap, **excludes fee**), and
+   `min_retained_micronoid`. Closing calls still obey `max_fee` + program, but payout/reserve
+   caps do **not** limit withdrawal of the remainder. **Fees are paid from the contract input,
+   not a separate wallet input.** Every live output must be **positive** — a zero-value
+   contract output cannot persist. State-growth fee/burn rules apply by actual output shape.
+6. **Physical-vs-semantic close convention (critical for T2.1 program authoring):** in the
+   integer core, `retained`/`retained_slot` always mean output 0 and `payout` means output 1.
+   On a close, output 0 pays the closing recipient but the core sees that amount as `retained`
+   with `payout = 0`; the RPC semantic result reports it as payout with no retained contract
+   balance and `successor:null`. Branch on `terminal` in programs. A closing call still
+   executes the program (assertions can reject it) but creates no successor.
+7. **Inclusion:** contract calls form the canonical prefix of user transactions in a block
+   (before ordinary payments); each call occupies one physical page. Submission ≠ confirmation:
+   a conflicting call can spend the instance first; shallow reorgs can replace a confirmed call.
+8. **Duplicate-commitment hazard (CONFIRMED):** funding the same opening twice creates two
+   live instances keyed by distinct `(slot_index, creation_id)` under the same commitment
+   address. Cadence must warn on duplicate funding and key live instances by
+   `(slot_index, creation_id)` (slot reuse is real: spent slots are cleared and reused with a
+   fresh `creation_id`; a reused `slot_index` alone must never select an instance).
+
+### 3.5 The six templates (compile to the same integer core; name is not a consensus allowlist)
+
+| Template (`kind`) | Before recovery boundary | At/after boundary | Counters `[state0, state1]` |
+|---|---|---|---|
+| Payment with refund (`refundable_payment`) | Payee closes, collects balance − fee (whole instance; no partial) | Payer closes/recovers | `[0,0]`, program = all `keep`; modes claim-close + recovery-close only |
+| Timelocked vault (`timelocked_vault`) | **No permitted spend, even by owner** | Owner closes/collects | modes: recovery-close only; both authorities = owner |
+| Allowance wallet (`allowance_wallet`) | Spending key: continuing capped payments preserving reserve; cannot close. `payout_recipient:null` ⇒ arbitrary continuing recipients | Recovery key closes | per-call cap only |
+| Period budget (`period_budget_wallet`) | Spending within fee-inclusive budget per height window; forbidden before start; no-payment call still debits fee; first successful call at/after saved boundary resets budget (unused does not accumulate) | Recovery closes (bypasses budget checks) | `[budget, start+period]`; effective reserve ≥ max_fee (`min_retained.max(max_fee)`) |
+| Recurring payment (`recurring_payment`) | Payee calls for exactly one fixed payment when due; next due = inclusion height + period; missed periods do **not** accumulate | Payer recovers remainder | `[successful_claims, next_due_height]`; `min_retained = max_fee` |
+| Gradual unlock (`tranche_vesting`) | Beneficiary claims exactly one tranche when due; next due advances by one period **from previous due height** (missed tranches claimable one call at a time) | Beneficiary closes for remainder | `[released_amount, next_due_height]`; deadline = `mature_at`; claim authority = recovery authority = beneficiary; `min_retained = max_fee` |
+
+Template validation (source `applications.rs`): `period_blocks > 0`, tranche/payment/budget
+`> 0`, `start < deadline`, `(deadline-1) + period` must not overflow `u64`,
+`max_fee <= budget` (period budget). A 1-NOID `max_fee` is a **ceiling**, not a creation charge.
+Day ≈ 2,880 blocks at 30 s target (nominal only).
+
+**`tranche_vesting` exact program** (source, 4 instructions, all predicated
+`before_deadline`; padded with `keep` to 16):
+
+```text
+1. assert_less_or_equal  state0 := assert(state1 <= height)      // due check
+2. assert_equal          state0 := assert(payout == tranche_micronoid)
+3. add                   state0 := state0 + payout
+4. add                   state1 := state1 + immediate(period_blocks)
+```
+
+---
+
+## 4. ABI 3 integer core (exact, from `integer_program.rs`)
+
+Shared block relation; no per-app matrix/registration. 16 instructions max, sequential, no
+jumps/loops; 2 persistent registers `state0/state1`; 2 scratch registers start at 0 each call.
+Failed assertion, overflow, underflow, or non-Boolean predicate **rejects the call** — checked
+arithmetic only, no wraparound. Final persistent pair becomes successor state on continue.
+
+### 4.1 Opcodes (10; serde snake_case names are the JSON values)
+
+| # | JSON | Effect on destination register |
+|---|---|---|
+| 0 | `keep` | preserve value |
+| 1 | `move` | copy left operand |
+| 2 | `add` | checked unsigned `left + right` |
+| 3 | `subtract` | checked unsigned `left − right` |
+| 4 | `min` | min(left, right) |
+| 5 | `max` | max(left, right) |
+| 6 | `less_than` | store Boolean 0/1 for `left < right` |
+| 7 | `equal` | store Boolean 0/1 for `left == right` |
+| 8 | `assert_equal` | reject unless `left == right`; destination preserved |
+| 9 | `assert_less_or_equal` | reject unless `left <= right`; destination preserved |
+
+Instruction JSON (`ObjectProgramStep`, unknown fields reject):
+
+```json
+{ "opcode": "add", "destination": "state0", "left": "state0", "right": "one",
+  "predicate": {"source": "terminal", "inverted": true}, "immediate": "0" }
+```
+
+- `destination` ∈ `state0 | state1 | scratch0 | scratch1` (wire bits 0–3).
+- `predicate.source` ∈ `always | before_deadline | terminal | has_payout | scratch0 | scratch1`
+  (wire 0–5); `predicate.inverted:bool` negates. Inactive instruction leaves destination unchanged.
+  Predicate sources are Boolean-valued: scratch predicates test the scratch register's current
+  value as stored by earlier instructions in the same call (scratch starts 0).
+- `immediate` is a canonical decimal u64 string (see §3.2).
+
+### 4.2 Operands (24; JSON snake_case)
+
+| Group | Names (wire order) |
+|---|---|
+| Registers | `state0, state1, scratch0, scratch1` |
+| Constants | `immediate, zero, one` |
+| Context | `height` (inclusion height), `fee, payout, retained, input_amount` |
+| Flags (Boolean 0/1) | `before_deadline, after_deadline, terminal, has_payout` |
+| Output-1 owner words | `payout_owner0..payout_owner3` (four LE u64 chunks of the canonical 32-byte owner commitment) |
+| Incarnation/slots | `input_creation_id, input_slot, retained_slot, payout_slot` |
+
+There is **no raw deadline operand**: `height` + `immediate` comparisons are how extra
+boundaries are embedded. No loops, unbounded storage, cross-contract calls, network access,
+or automatic timers; execution requires an authorized transaction. Programs/policies cannot
+be upgraded in place (a permitted payout can fund new terms).
+
+### 4.3 Opening encoding (699 bytes)
+
+`NOIDOBJ3` magic (8) + LE ABI version `u16` (2) + 16×32-byte instruction pairs (descriptor +
+immediate, each a LE 128-bit field; descriptor = 20 bits: opcode 4, destination 2, left 5,
+right 5, predicate-source 3, inverted 1; remaining bits zero; immediate fits u64) +
+packed state (16: `state0` low 64, `state1` high 64) + 4×32 authorities/recipients +
+deadline (8) + `max_fee, min_retained, max_payout` (8 ea) + mode byte (1) = 699.
+Canonical encoders are in `noid_tx/src/experimental_object.rs` — per `ARCHITECTURE.md`,
+Cadence must use RPC/SDK derivation (`createObject`) rather than inventing serialization.
+
+**Pruv note (for T2.x option):** official compiler `pruv` (`cargo build --release -p noid_pruv`)
+compiles to the same ABI 3: `check` (syntax/types/policy/limits), `verify` (Z3 postconditions —
+a *program-spec* verifier, **not** a receipt verifier), `build` (exports `custom_program`
+definition), `smt` (dumps SMT2). Rejects >16 instructions or >2 scratch registers at compile time.
+
+---
+
