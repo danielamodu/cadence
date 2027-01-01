@@ -42,10 +42,10 @@
   - Done when: `pnpm install`, `pnpm typecheck`, and `pnpm test` execute cleanly across empty workspaces.
   - Verify: `pnpm typecheck; pnpm test` exits 0. *(Verified 2027-01-01: pnpm 9.15.9, Node v26.15.0 — `install`, `typecheck`, `test`, and `build` all exit 0 across `@cadence/core|cli|api|web`; smoke tests green. Note: stray `~/pnpm-workspace.yaml` stub + broken Node26 corepack pnpm shim renamed aside, see `DECISIONS.md`.)*
 
-- [ ] **T1.2 — Implement `units.ts` (`microNOID` exact `bigint`/`u64` math)**
+- [x] **T1.2 — Implement `units.ts` (`microNOID` exact `bigint`/`u64` math)**
   - What: Exact `u64` bounds (`0` to `2^64 - 1`), `NOID <-> microNOID` conversion (`1 NOID = 1_000_000n`), checked arithmetic helpers, dust & fee-margin calculators.
   - Done when: Overflow, underflow, negative, fractional microNOID, and max-`u64` edge cases all throw typed errors cleanly.
-  - Verify: `pnpm --filter @cadence/core test units.test.ts`.
+  - Verify: `pnpm --filter @cadence/core test units.test.ts`. *(Verified 2027-01-01: 24/24 boundary tests pass, exit 0 — overflow/underflow/negative/>6dp/max-u64 all throw typed `UnitsError` codes; fee estimator matches live node value 9000 μNOID for 1-in/2-out/1-net-new.)*
 
 - [ ] **T1.3 — Implement Parano1d JSON-RPC client (`rpc/client.ts`)**
   - What: Typed `paranoid` namespace client with positional parameter arrays, configurable RPC URL, timeouts, structured errors, and tip-height/reorg detection helper.
