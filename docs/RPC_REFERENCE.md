@@ -384,3 +384,106 @@ definition), `smt` (dumps SMT2). Rejects >16 instructions or >2 scratch register
 
 ---
 
+## 5. Receipts, pruning, finality
+
+### 5.1 Two distinct receipt formats — do not mix them
+
+| | Ordinary payment receipt (incl. contract **deposits**) | Contract **call** receipt |
+|---|---|---|
+| Verify method | `paranoid_verifyReceipt[receipt_hex]` | `paranoid_verifyObjectReceipt[receipt_hex]` |
+| Decoded cap | 128 KiB | 1,110,624 bytes (incl. bounded terminal + up to 42 descendant headers) |
+| Operator-token callable? | **Yes** | **No** (local-owner only) |
+| Export | `paranoid_walletExportReceipt[txid]` | `paranoid_exportObjectReceipt[opening_hex, txid]` |
+| Contents | canonical logical spend (minus authorization capsule), tx position/count, depth-8 Merkle path (256-leaf tree), claimed root+height, public summary | original terms + optional successor terms + call facts + recursive proof evidence; original present even on close |
+
+`verifyReceipt` result: `ReceiptVerifyResult{merkle_valid:bool, canonical:bool, confirmed:bool, error:string|null, authenticated_summary?: ReceiptSummaryInfo}`.
+`merkle_valid` and `canonical` are **separate**: a mathematically consistent receipt can claim a
+root not on this node's canonical chain (`authenticated_summary` present only when Merkle-valid).
+Object receipt result: `{valid, height, txid, terminal, authority, original, successor|null,
+input_micronoid, fee_micronoid, retained_micronoid, payout|null}` (closing: `successor:null`,
+semantic payout = closing transfer).
+
+### 5.2 What verification does / does not prove (CONFIRMED)
+
+- Verification checks the exact call, its authorization relation, and inclusion against the
+  node's selected chain + authenticated recursive proof bank. Exported receipts survive
+  pruning of the original block body and carry a bounded path of later headers.
+- **A receipt proves a past call at its height; it never proves the output is still unspent.**
+  Current spendability is a separate live-State query (`getObjectStatus` / `getSlot` with exact
+  `(slot_index, creation_id)`, or `getObjectInstances`). Canonical status can change in an
+  allowed reorg; an orphaned journal record is not a current confirmation.
+- No standalone/offline receipt-verifier binary or WASM API is documented in v2.1.0:
+  `parano1d-cli verify <hex>` and contract `verify` are thin clients of a running node
+  (`reference/cli`). Offline *inclusion-only* checking of payment receipts is described
+  conceptually (reconstruct claimed root from tx data + position + path, no node needed);
+  implementing that check client-side from the exported bytes is **not** a documented API —
+  any Cadence offline check must be built from the receipt format itself and proven against
+  node verification in `T3.1`/`T3.3`, never assumed.
+- Exports: ordinary receipt export works only for a locally saved different-owner payment,
+  confirmed while the body is still retained (wallet scanner recovers it into
+  `wallet.receipts`; receipts are **not** re-derived from the master secret on another machine).
+
+### 5.3 Capture hazards (CONFIRMED)
+
+- The pending opening is available **only** via `getMempoolEntry` while the call sits in the
+  mempool; the block records `contract:"call"|"close"` flags but does **not** preserve the
+  opening for later RPC retrieval. A missed mempool interval cannot be reconstructed from
+  State or a pruned body — Cadence's indexer must poll the mempool and/or rely on watched
+  openings + exported receipts.
+- `walletListObjectReceipts` / `walletListObjectStates` list **locally retained** evidence
+  only; neither reconstructs a global history. `walletWatchObject` cannot recover calls whose
+  evidence is already gone. If every holder loses a required opening and no receipt/body
+  supplies it, the commitment hash alone cannot reconstruct terms — hence `SPEC.md`'s mandatory
+  Recovery-Pack gate.
+
+### 5.4 Pruning, retention, finality (exact consensus parameters)
+
+| Parameter | Value |
+|---|---|
+| Target block interval | 30 s (ASERT half-life 180 s) |
+| Transaction epoch | 144 blocks ≈ 72 min |
+| Hard finality / maximum reorg | **18 / 17 blocks** (finalized boundary is not reorganizable) |
+| Authenticated recent suffix | 18 blocks ≈ 9 min |
+| **Body retention** | **42 blocks** (≈21 min nominal); undo data 36 blocks (≈18 min) |
+| Headers | permanent (compact headers retained forever) |
+
+**There is no documented retention/pruning flag** in the v2.1.0 CLI options or TOML config
+crawled for this audit: windows are managed automatically, and "increasing local disk
+retention does not change the 18-block consensus finality rule." `--purge-state` is a
+repair/rebuild tool (wipes headers/indexes/retained blocks/undo/Live State, then re-syncs;
+wallet files/receipts/peer identity survive) — it is **not** a pruning control. For `T3.3`,
+post-pruning proof means: export the receipt while retained, then verify after the height
+moves >42 blocks past the call (or on a fresh node) and separately query live State — no flag
+to flip. Confirmation guidance for Cadence UI: treat <18 confirmations as reorg-exposed
+(`PENDING`), ≥18 as hard-final (`CONFIRMED`); shallow-reorg replacement must be handled by
+rechecking canonical headers + State, never trusting saved GUI/DB status.
+
+---
+
+## 6. Fees & conservation (exact rules)
+
+Minimum fee components (consensus, `protocol/economics`):
+
+```text
+base        5,000 μNOID per logical transaction
+input         100 μNOID per live input
+output        700 μNOID per live output
+state-growth  2,500 μNOID × occupancy-pressure multiplier per net-new live slot
+              multiplier: <50% occupancy →1× · 50–<75% →2× · 75–<90% →4× · ≥90% →8×
+```
+
+- The **State-growth component is burned**; base/input/output (+ voluntary tip) are
+  miner-claimable. Consolidation (many→one) pays no growth burn.
+- `FeeBreakdownInfo{base,input,output,io,state_growth,required_total,relay_floor,relay_total,paid_total,burned,miner_claimable}` (all `u64`).
+- **Dynamic relay floor is local policy, not consensus:** `max(5,000, 90% of median fee of last 50 admitted mempool txs)` on that node; raised floor only under pressure (≥80% of count/byte limits), resets below 50% of both or on empty. Mempool limits: 1,024 txs / 384 MiB. Auto wallet fees use shape + parent occupancy + local floor; a local pre-admission rejection can trigger replan (≤3 attempts); explicit fees are never silently raised.
+- Contract calls: fee paid **from contract input**, bounded by policy `max_fee_micronoid`;
+  `fee_micronoid: 0` in a call request asks for the current required minimum still subject to
+  that ceiling. Continuing-call caps: `payout ≤ max_payout` (fee excluded), `retained ≥ min_retained`.
+  Conservation: `input = retained + payment + fee` (close: `retained=0`, closing recipient gets `input − fee`).
+- Practical guardrails already implied by protocol (Cadence `T2.1` analyzer must enforce):
+  funding must leave enough for the closing call's capped fee or the instance bricks;
+  zero-value churn is impossible to persist (positive-output rule) but a zero-payout continuing
+  call still burns fee from retained value; fee-starved successors cannot call again.
+
+---
+
