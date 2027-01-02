@@ -1,13 +1,13 @@
-import { StrictMode } from 'react';
+import React from 'react';
 import { createRoot } from 'react-dom/client';
-
+import './styles.css';
 import App from './App.js';
 
-const el = document.getElementById('root');
-if (!el) throw new Error('missing #root');
-
-createRoot(el).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const rootEl = document.getElementById('root');
+if (rootEl) {
+  createRoot(rootEl).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+}

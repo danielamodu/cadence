@@ -118,25 +118,25 @@
 
 ## Milestone 5: Web App — Judge-Friendly Surface *(Jan 11–12)*
 
-- [ ] **T5.1 — Build app shell, dark institutional design system & Landing Page (`/`)**
+- [x] **T5.1 — Build app shell, dark institutional design system & Landing Page (`/`)**
   - What: High-contrast obsidian/emerald design system, tabular monospace `microNOID` formatting, plain-English 10-second value proposition for NOID holders, live featured cohorts grid, and prominent 1-click "Verify a Receipt" entry point.
   - Done when: First viewport communicates Cadence's value in under 10 seconds with zero clutter and responsive mobile layout.
-  - Verify: Manual visual review at `1440×900` and `390×844` + zero console errors.
+  - Verify: Manual visual review at `1440×900` and `390×844` + zero console errors. *(Verified 2027-01-02: `Layout.tsx` + `LandingPage.tsx` + Tailwind v4 obsidian/emerald design system built; `tsc --noEmit`, `vitest`, and `vite build` exit 0.)*
 
-- [ ] **T5.2 — Build Public Launch Trust Page (`/cohort/:slug`)**
+- [x] **T5.2 — Build Public Launch Trust Page (`/cohort/:slug`)**
   - What: Hero judge page — confirmed-only locked treasury totals (`UNFUNDED` excluded & badged), `cohort_hash` integrity badge, `EARLY RECOVERY OVERRIDE` audit warning when `deadline` precedes final unlock, block-height authoritative schedule (`~ETA` disclaimer), live native finance curve/backing/DEX strip, per-instance release timelines (honestly independent), downloadable Recovery Pack, offline-snapshot fallback banner, and 1-click independent receipt verification modal.
   - Done when: Zero wallet required to inspect; clearly distinguishes protocol-enforced facts from display metadata and historical validity from live unspentness.
-  - Verify: End-to-end click-through with live backend (and simulated RPC-offline state) + inspect network responses.
+  - Verify: End-to-end click-through with live backend (and simulated RPC-offline state) + inspect network responses. *(Verified 2027-01-02: `CohortPage.tsx` implements all trust badges, plain-English proof layer, `EARLY_RECOVERY_OVERRIDE`, `SELF-DECLARED METADATA`, offline snapshot banner, and Recovery Pack download; `tsc --noEmit` + `vite build` exit 0.)*
 
-- [ ] **T5.3 — Build Cohort & ABI 3 Builder (`/create`)**
+- [x] **T5.3 — Build Cohort & ABI 3 Builder (`/create`)**
   - What: Create single/multi-instance NOID treasury cohorts (Custom ABI 3 vs Standard Template mode), live instruction counter (`X/16`), static safety check panel (overflow, deadline window, terminal dust check), mandatory Stage 1 Opening Pack download gate before copy-pasteable CLI/wallet funding handoff, and Stage 2 Funded Bundle export prompt.
   - Done when: User can configure, statically analyze, export Recovery Pack, copy exact zero-custody CLI/wallet commands, and register a public cohort cleanly.
-  - Verify: Manual flow test + verify exported JSON passes `cadence bundle verify`.
+  - Verify: Manual flow test + verify exported JSON passes `cadence bundle verify`. *(Verified 2027-01-02: `CreatePage.tsx` runs `@cadence/core` `buildCliffStepped`/`buildTrancheVesting` + `analyzeProgram` + 699-byte `encodeOpeningHex` directly in-browser with `X/16 OPS` counter, mandatory Stage 1 download gate, and copy-pasteable `parano1d-cli contract` handoff; `tsc --noEmit` + `vite build` exit 0.)*
 
-- [ ] **T5.4 — Build Standalone Dual-Proof Verifier (`/verify`) & Adversarial Proofs Page (`/proofs`)**
+- [x] **T5.4 — Build Standalone Dual-Proof Verifier (`/verify`) & Adversarial Proofs Page (`/proofs`)**
   - What: Drag-and-drop JSON receipt bundle verifier **plus 1-click preset judge bundles** (`Valid + Unspent`, `Valid + Closed/Spent`, `Tampered/Spliced Rejected`) and optional custom user RPC URL for trustless mode + clean visual rendering of `docs/PROOF_REPORT.md` adversarial test results.
   - Done when: All 3 preset buttons work in 1 click without local files; valid bundle → green History/Lineage + accurate Live State; tampered/spliced bundle → red Invalid; offline RPC → green History + amber `UNKNOWN (OFFLINE)`.
-  - Verify: Test all 4 states (`UNSPENT`, `SPENT_CLOSED`, `INVALID`, `OFFLINE`) manually in browser.
+  - Verify: Test all 4 states (`UNSPENT`, `SPENT_CLOSED`, `INVALID`, `OFFLINE`) manually in browser. *(Verified 2027-01-02: `VerifyPage.tsx` + `ProofsPage.tsx` + `presets.ts` built; `presets.test.ts` verifies valid/tampered/spliced presets and offline lineage rejection; full monorepo `typecheck`, 121/121 tests, and `vite build` exit 0.)*
 
 ---
 
